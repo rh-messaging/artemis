@@ -88,6 +88,8 @@ public final class ClusterConnectionConfiguration implements Serializable {
 
    private int topologyScannerAttempts = ActiveMQDefaultConfiguration.getClusterTopologyScannerAttempts();
 
+   private boolean treatDisconnectAsPermanent = ActiveMQDefaultConfiguration.isDefaultClusterTreatDisconnectAsPermanent();
+
    public ClusterConnectionConfiguration() {
    }
 
@@ -330,6 +332,45 @@ public final class ClusterConnectionConfiguration implements Serializable {
       return this;
    }
 
+<<<<<<< HEAD
+=======
+   public long getScaleDownReaperPeriod() {
+      return scaleDownReaperPeriod;
+   }
+
+   public ClusterConnectionConfiguration setScaleDownReaperPeriod(long scaleDownReaperPeriod) {
+      this.scaleDownReaperPeriod = scaleDownReaperPeriod;
+      return this;
+   }
+
+   public int getScaleDownReaperGraceTicks() {
+      return scaleDownReaperGraceTicks;
+   }
+
+   public ClusterConnectionConfiguration setScaleDownReaperGraceTicks(int scaleDownReaperGraceTicks) {
+      this.scaleDownReaperGraceTicks = scaleDownReaperGraceTicks;
+      return this;
+   }
+
+   public int getScaleDownReaperMaxAttempts() {
+      return scaleDownReaperMaxAttempts;
+   }
+
+   public ClusterConnectionConfiguration setScaleDownReaperMaxAttempts(int scaleDownReaperMaxAttempts) {
+      this.scaleDownReaperMaxAttempts = scaleDownReaperMaxAttempts;
+      return this;
+   }
+
+   public boolean isTreatDisconnectAsPermanent() {
+      return treatDisconnectAsPermanent;
+   }
+
+   public ClusterConnectionConfiguration setTreatDisconnectAsPermanent(boolean treatDisconnectAsPermanent) {
+      this.treatDisconnectAsPermanent = treatDisconnectAsPermanent;
+      return this;
+   }
+
+>>>>>>> 847e84677d (ARTEMIS-6378 Add treat-disconnect-as-permanent)
    /**
     * This method will match the configuration and return the proper TransportConfiguration for the Configuration
     */
@@ -392,7 +433,12 @@ public final class ClusterConnectionConfiguration implements Serializable {
                           confirmationWindowSize, connectionTTL, connectorName, discoveryGroupName, duplicateDetection,
                           messageLoadBalancingType, maxHops, maxRetryInterval, minLargeMessageSize, name,
                           initialConnectAttempts, reconnectAttempts, retryInterval, retryIntervalMultiplier,
+<<<<<<< HEAD
                           staticConnectors, clientId, topologyScannerAttempts);
+=======
+                          staticConnectors, clientId, topologyScannerAttempts, scaleDownReaperPeriod,
+                          scaleDownReaperGraceTicks, scaleDownReaperMaxAttempts, treatDisconnectAsPermanent);
+>>>>>>> 847e84677d (ARTEMIS-6378 Add treat-disconnect-as-permanent)
    }
 
    @Override
@@ -426,7 +472,15 @@ public final class ClusterConnectionConfiguration implements Serializable {
              Double.doubleToLongBits(retryIntervalMultiplier) == Double.doubleToLongBits(other.retryIntervalMultiplier) &&
              Objects.equals(staticConnectors, other.staticConnectors) &&
              Objects.equals(clientId, other.clientId) &&
+<<<<<<< HEAD
              topologyScannerAttempts == other.topologyScannerAttempts;
+=======
+             topologyScannerAttempts == other.topologyScannerAttempts &&
+             scaleDownReaperPeriod == other.scaleDownReaperPeriod &&
+             scaleDownReaperGraceTicks == other.scaleDownReaperGraceTicks &&
+             scaleDownReaperMaxAttempts == other.scaleDownReaperMaxAttempts &&
+             treatDisconnectAsPermanent == other.treatDisconnectAsPermanent;
+>>>>>>> 847e84677d (ARTEMIS-6378 Add treat-disconnect-as-permanent)
    }
 
    @Override
@@ -457,6 +511,13 @@ public final class ClusterConnectionConfiguration implements Serializable {
          ", clusterNotificationAttempts=" + clusterNotificationAttempts +
          ", clientId=" + clientId +
          ", topologyScannerInterval=" + topologyScannerAttempts +
+<<<<<<< HEAD
+=======
+         ", scaleDownReaperPeriod=" + scaleDownReaperPeriod +
+         ", scaleDownReaperGraceTicks=" + scaleDownReaperGraceTicks +
+         ", scaleDownReaperMaxAttempts=" + scaleDownReaperMaxAttempts +
+         ", treatDisconnectAsPermanent=" + treatDisconnectAsPermanent +
+>>>>>>> 847e84677d (ARTEMIS-6378 Add treat-disconnect-as-permanent)
          '}';
    }
 }

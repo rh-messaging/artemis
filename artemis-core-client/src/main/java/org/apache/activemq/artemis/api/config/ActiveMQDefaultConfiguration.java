@@ -733,6 +733,9 @@ public final class ActiveMQDefaultConfiguration {
 
    private static final int DEFAULT_CLUSTER_TOPOLOGY_SCANNER_ATTEMPTS = 30;
 
+   // Whether a DISCONNECT from a cluster node means that node is gone for good.
+   private static final boolean DEFAULT_CLUSTER_TREAT_DISCONNECT_AS_PERMANENT = true;
+
    /**
     * If {@code true} then the Apache Artemis Server will make use of any Protocol Managers that are in available on
     * the classpath. If false then only the core protocol will be available, unless in Embedded mode where users can
@@ -2062,4 +2065,23 @@ public final class ActiveMQDefaultConfiguration {
    public static int getClusterTopologyScannerAttempts() {
       return DEFAULT_CLUSTER_TOPOLOGY_SCANNER_ATTEMPTS;
    }
+<<<<<<< HEAD
+=======
+
+   public static long getDefaultClusterScaleDownReaperPeriod() {
+      return DEFAULT_CLUSTER_SCALE_DOWN_REAPER_PERIOD;
+   }
+
+   public static int getDefaultClusterScaleDownReaperGraceTicks() {
+      return DEFAULT_CLUSTER_SCALE_DOWN_REAPER_GRACE_TICKS;
+   }
+
+   public static int getDefaultClusterScaleDownReaperMaxAttempts() {
+      return DEFAULT_CLUSTER_SCALE_DOWN_REAPER_MAX_ATTEMPTS;
+   }
+
+   public static boolean isDefaultClusterTreatDisconnectAsPermanent() {
+      return DEFAULT_CLUSTER_TREAT_DISCONNECT_AS_PERMANENT;
+   }
+>>>>>>> 847e84677d (ARTEMIS-6378 Add treat-disconnect-as-permanent)
 }

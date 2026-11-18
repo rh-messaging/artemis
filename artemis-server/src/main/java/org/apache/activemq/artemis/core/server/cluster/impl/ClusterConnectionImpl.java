@@ -197,6 +197,8 @@ public final class ClusterConnectionImpl implements ClusterConnection, AfterConn
 
    private final TopologyScanner topologyScanner;
 
+   private final boolean treatDisconnectAsPermanent;
+
    /**
     * For tests only
     */
@@ -237,7 +239,8 @@ public final class ClusterConnectionImpl implements ClusterConnection, AfterConn
                                 final long clusterNotificationInterval,
                                 final int clusterNotificationAttempts,
                                 final String clientId,
-                                final int topologyScannerAttempts) throws Exception {
+                                final int topologyScannerAttempts,
+                                final boolean treatDisconnectAsPermanent) throws Exception {
       this.nodeManager = nodeManager;
 
       this.connector = connector;
@@ -327,6 +330,8 @@ public final class ClusterConnectionImpl implements ClusterConnection, AfterConn
 
       this.topologyScanner = topologyScannerAttempts == 0 ? null : new TopologyScanner(
           scheduledExecutor, executor, topologyScannerAttempts);
+
+      this.treatDisconnectAsPermanent = treatDisconnectAsPermanent;
    }
 
    public ClusterConnectionImpl(final ClusterManager manager,
@@ -361,7 +366,8 @@ public final class ClusterConnectionImpl implements ClusterConnection, AfterConn
                                 final long clusterNotificationInterval,
                                 final int clusterNotificationAttempts,
                                 final String clientId,
-                                final int topologyScannerAttempts) throws Exception {
+                                final int topologyScannerAttempts,
+                                final boolean treatDisconnectAsPermanent) throws Exception {
       this.nodeManager = nodeManager;
 
       this.connector = connector;
@@ -436,6 +442,8 @@ public final class ClusterConnectionImpl implements ClusterConnection, AfterConn
 
       this.topologyScanner = topologyScannerAttempts == 0 ? null : new TopologyScanner(
           scheduledExecutor, executor, topologyScannerAttempts);
+
+      this.treatDisconnectAsPermanent = treatDisconnectAsPermanent;
    }
 
    @Override
@@ -1097,7 +1105,7 @@ public final class ClusterConnectionImpl implements ClusterConnection, AfterConn
       targetLocator.addIncomingInterceptor(new IncomingInterceptorLookingForExceptionMessage(manager, executorFactory.getExecutor()));
       MessageFlowRecordImpl record = new MessageFlowRecordImpl(targetLocator, eventUID, targetNodeID, connector, queueName, queue);
 
-      ClusterConnectionBridge bridge = new ClusterConnectionBridge(this, manager, targetLocator, serverLocator, initialConnectAttempts, reconnectAttempts, retryInterval, retryIntervalMultiplier, maxRetryInterval, nodeManager.getUUID(), record.getEventUID(), record.getTargetNodeID(), record.getQueueName(), record.getQueue(), executorFactory.getExecutor(), null, null, scheduledExecutor, null, useDuplicateDetection, clusterUser, clusterPassword, server, managementService.getManagementAddress(), managementService.getManagementNotificationAddress(), record, record.getConnector(), storeAndForwardPrefix, server.getStorageManager(), clientId);
+      ClusterConnectionBridge bridge = new ClusterConnectionBridge(this, manager, targetLocator, serverLocator, initialConnectAttempts, reconnectAttempts, retryInterval, retryIntervalMultiplier, maxRetryInterval, nodeManager.getUUID(), record.getEventUID(), record.getTargetNodeID(), record.getQueueName(), record.getQueue(), executorFactory.getExecutor(), null, null, scheduledExecutor, null, useDuplicateDetection, clusterUser, clusterPassword, server, managementService.getManagementAddress(), managementService.getManagementNotificationAddress(), record, record.getConnector(), storeAndForwardPrefix, server.getStorageManager(), clientId, treatDisconnectAsPermanent);
 
       targetLocator.setIdentity("(Cluster-connection-bridge::" + bridge.toString() + "::" + this.toString() + ")");
 
