@@ -50,8 +50,10 @@ import org.apache.activemq.artemis.core.protocol.mqtt.MQTTSessionAccessor;
 import org.apache.activemq.artemis.core.protocol.mqtt.MQTTSessionState;
 import org.apache.activemq.artemis.core.protocol.mqtt.MQTTUtil;
 import org.apache.activemq.artemis.core.protocol.mqtt.PacketIdCache;
+import org.apache.activemq.artemis.core.security.SecurityAuth;
 import org.apache.activemq.artemis.core.server.Queue;
 import org.apache.activemq.artemis.core.server.ServerSession;
+import org.apache.activemq.artemis.core.server.plugin.ActiveMQServerQueuePlugin;
 import org.apache.activemq.artemis.core.server.plugin.ActiveMQServerSessionPlugin;
 import org.apache.activemq.artemis.core.settings.impl.AddressSettings;
 import org.apache.activemq.artemis.logs.AssertionLoggerHandler;
@@ -1019,7 +1021,7 @@ public class MQTT5Test extends MQTT5TestSupport {
       MqttClient client = createPahoClient(getName());
       client.connect();
       MQTTProtocolManager protocolManager = getProtocolManager();
-      MQTTSessionAccessor.disconnectSession(protocolManager.getStateManager().getSessionState(getName()).getSession(), failure);
+      MQTTSessionAccessor.disconnectSession(protocolManager.getStateManager().getSessionStateIfExists(getName()).getSession(), failure);
       Wait.assertEquals(failure, () -> beforeCloseFailed.get(), 2000, 50);
       Wait.assertEquals(failure, () -> afterCloseFailed.get(), 2000, 50);
       if (client.isConnected()) {
@@ -1179,11 +1181,27 @@ public class MQTT5Test extends MQTT5TestSupport {
 
    /**
     * This test stresses the synchronization between the broker sending the CONNACK and starting the SubscriptionManager
-    * and the client sending a SUBSCRIBE.
+    * and the client sending a SUBSCRIBE. The session survives each DISCONNECT so every reconnect resumes the existing
+    * session and its subscriptions are restarted by the broker.
     */
    @Test
    @Timeout(DEFAULT_TIMEOUT_SEC)
-   public void testConcurrentReconnectAndResubscribe() throws Exception {
+   public void testConcurrentReconnectAndResubscribeWithPersistentSession() throws Exception {
+      testConcurrentReconnectAndResubscribe(false, 300L);
+   }
+
+   /**
+    * Same as {@link #testConcurrentReconnectAndResubscribeWithPersistentSession()}, but using a clean start with a
+    * session expiry interval of 0. This means the broker tears the whole session down (including deleting all the
+    * subscription queues) on every DISCONNECT while the client is already reconnecting and resubscribing.
+    */
+   @Test
+   @Timeout(DEFAULT_TIMEOUT_SEC)
+   public void testConcurrentReconnectAndResubscribeWithCleanStart() throws Exception {
+      testConcurrentReconnectAndResubscribe(true, 0L);
+   }
+
+   private void testConcurrentReconnectAndResubscribe(boolean cleanStart, long sessionExpiryInterval) throws Exception {
       final int clientCount = 50;
       final int subsPerClient = 50;
       final int resubscribeCount = 10;
@@ -1200,8 +1218,8 @@ public class MQTT5Test extends MQTT5TestSupport {
             try {
                client = createPahoClient(clientId);
                MqttConnectionOptions options = new MqttConnectionOptionsBuilder()
-                  .cleanStart(false)
-                  .sessionExpiryInterval(300L)
+                  .cleanStart(cleanStart)
+                  .sessionExpiryInterval(sessionExpiryInterval)
                   .build();
 
                MqttSubscription[] subs = new MqttSubscription[subsPerClient];
@@ -1210,7 +1228,7 @@ public class MQTT5Test extends MQTT5TestSupport {
                }
 
                for (int i = 0; i < resubscribeCount; i++) {
-                  connectSafely(client);
+                  connectSafely(client, options);
                   client.subscribe(subs);
                   disconnectSafely(client);
                }
@@ -1359,6 +1377,200 @@ public class MQTT5Test extends MQTT5TestSupport {
       } catch (MqttException e) {
          // the client may already be disconnected as a result of the rejected publish
       }
+      publisher.close();
+   }
+
+   /**
+    * A session's state must remain registered with the {@code MQTTStateManager} until its clean-up is complete.
+    */
+   @Test
+   @Timeout(DEFAULT_TIMEOUT_SEC)
+   public void testSessionStateRemovedOnlyAfterCleanUp() throws Exception {
+      final String CLIENT_ID = RandomUtil.randomUUIDString();
+      final String TOPIC = getTopicName();
+      final CountDownLatch cleanUpStarted = new CountDownLatch(1);
+      final CountDownLatch allowCleanUp = new CountDownLatch(1);
+
+      server.registerBrokerPlugin(new ActiveMQServerQueuePlugin() {
+         @Override
+         public void beforeDestroyQueue(Queue queue, SecurityAuth session, boolean checkConsumerCount, boolean removeConsumers, boolean autoDeleteAddress) {
+            if (queue.getName().toString().startsWith(CLIENT_ID)) {
+               cleanUpStarted.countDown();
+               try {
+                  allowCleanUp.await(DEFAULT_TIMEOUT_SEC, TimeUnit.SECONDS);
+               } catch (InterruptedException e) {
+                  Thread.currentThread().interrupt();
+               }
+            }
+         }
+      });
+
+      // a clean start means a session expiry interval of 0 which means the session is cleaned up on DISCONNECT
+      MqttClient client = createPahoClient(CLIENT_ID);
+      client.connect();
+      client.subscribe(TOPIC, AT_LEAST_ONCE);
+      assertTrue(getSessionStates().containsKey(CLIENT_ID));
+
+      // the cleanup triggered by the DISCONNECT will block while deleting the subscription queue
+      client.disconnect();
+      assertTrue(cleanUpStarted.await(DEFAULT_TIMEOUT_SEC, TimeUnit.SECONDS), "session clean-up never started");
+
+      /*
+       * The session is now detached with a session expiry interval of 0 so the periodic session scan will try to remove
+       * its state, but it must not do so while the cleanup is still in flight.
+       */
+      try {
+         assertFalse(Wait.waitFor(() -> !getSessionStates().containsKey(CLIENT_ID), 1000, 50), "session state was removed before its clean-up completed");
+      } finally {
+         allowCleanUp.countDown();
+      }
+
+      Wait.assertTrue(() -> !getSessionStates().containsKey(CLIENT_ID), 2000, 50);
+      Wait.assertTrue(() -> getSubscriptionQueue(TOPIC, CLIENT_ID) == null, 2000, 50);
+
+      client.close();
+   }
+
+   /**
+    * A client reconnecting with the same client ID must not be able to attach to a session state which is in the middle
+    * of being cleaned up by the periodic session scan.
+    */
+   @Test
+   @Timeout(DEFAULT_TIMEOUT_SEC)
+   public void testNoAttachToSessionStateBeingCleanedUp() throws Exception {
+      final String CLIENT_ID = RandomUtil.randomUUIDString();
+      final String TOPIC = getTopicName();
+      final CountDownLatch cleanUpStarted = new CountDownLatch(1);
+      final CountDownLatch allowCleanUp = new CountDownLatch(1);
+
+      server.registerBrokerPlugin(new ActiveMQServerQueuePlugin() {
+         @Override
+         public void beforeDestroyQueue(Queue queue, SecurityAuth session, boolean checkConsumerCount, boolean removeConsumers, boolean autoDeleteAddress) {
+            if (queue.getName().toString().startsWith(CLIENT_ID)) {
+               cleanUpStarted.countDown();
+               try {
+                  allowCleanUp.await(DEFAULT_TIMEOUT_SEC, TimeUnit.SECONDS);
+               } catch (InterruptedException e) {
+                  Thread.currentThread().interrupt();
+               }
+            }
+         }
+      });
+
+      MqttConnectionOptions options = new MqttConnectionOptionsBuilder()
+         .cleanStart(false)
+         .sessionExpiryInterval(1L)
+         .build();
+
+      // the session outlives the DISCONNECT so it is the periodic scan which expires it and cleans it up
+      MqttClient client = createPahoClient(CLIENT_ID);
+      client.connect(options);
+      client.subscribe(TOPIC, AT_LEAST_ONCE);
+      client.disconnect();
+      client.close();
+
+      assertTrue(cleanUpStarted.await(DEFAULT_TIMEOUT_SEC, TimeUnit.SECONDS), "session clean-up never started");
+
+      // reconnect with the same client ID while the scan's clean-up is still in flight
+      final AtomicReference<Exception> reconnectFailure = new AtomicReference<>();
+      MqttClient reconnected = createPahoClient(CLIENT_ID);
+      Thread reconnector = new Thread(() -> {
+         try {
+            reconnected.connect(options);
+            reconnected.subscribe(TOPIC, AT_LEAST_ONCE);
+         } catch (Exception e) {
+            reconnectFailure.set(e);
+         }
+      });
+      reconnector.start();
+
+      try {
+         assertFalse(Wait.waitFor(() -> {
+            MQTTSessionState state = getSessionStates().get(CLIENT_ID);
+            return state != null && state.isAttached();
+         }, 2000, 50), "client attached to a session state which was still being cleaned up");
+      } finally {
+         allowCleanUp.countDown();
+      }
+
+      reconnector.join(TimeUnit.SECONDS.toMillis(DEFAULT_TIMEOUT_SEC));
+      assertNull(reconnectFailure.get(), () -> "reconnect failed: " + reconnectFailure.get());
+      Wait.assertTrue(() -> getSubscriptionQueue(TOPIC, CLIENT_ID) != null, 2000, 50);
+
+      reconnected.disconnect();
+      reconnected.close();
+   }
+   /**
+    * Two CONNECTs using the same client ID must not both be able to claim it. If they can then they attach to the same
+    * session state, and when the loser's connection goes away its clean-up deletes the subscription queues of the
+    * connection which took the client ID over.
+    */
+   @Test
+   @Timeout(DEFAULT_TIMEOUT_SEC)
+   public void testConcurrentConnectsWithSameClientId() throws Exception {
+      final String CLIENT_ID = RandomUtil.randomUUIDString();
+      final String TOPIC = getTopicName();
+      final int connectorsPerRound = 4;
+      final int rounds = 4;
+
+      MqttClient publisher = createPahoClient(RandomUtil.randomUUIDString());
+      publisher.connect();
+
+      MqttConnectionOptions options = new MqttConnectionOptionsBuilder()
+         .cleanStart(false)
+         .sessionExpiryInterval(300L)
+         // keep a connect which loses the race from stalling this test for Paho's default timeout
+         .connectionTimeout(5)
+         .build();
+
+      for (int round = 0; round < rounds; round++) {
+         final CountDownLatch startLine = new CountDownLatch(1);
+         final List<MqttClient> clients = new ArrayList<>();
+         final List<Thread> threads = new ArrayList<>();
+
+         for (int i = 0; i < connectorsPerRound; i++) {
+            final MqttClient client = createPahoClient(CLIENT_ID);
+            clients.add(client);
+            Thread thread = new Thread(() -> {
+               try {
+                  startLine.await();
+                  client.connect(options);
+               } catch (Exception e) {
+                  // losing the client ID to another connection is a legitimate outcome here
+               }
+            });
+            threads.add(thread);
+            thread.start();
+         }
+
+         startLine.countDown();
+         for (Thread thread : threads) {
+            thread.join(TimeUnit.SECONDS.toMillis(DEFAULT_TIMEOUT_SEC));
+         }
+
+         // exactly one connection may be left holding the client ID
+         Wait.assertTrue(() -> clients.stream().filter(MqttClient::isConnected).count() == 1, 5000, 50);
+         MqttClient survivor = clients.stream().filter(MqttClient::isConnected).findFirst().orElseThrow();
+
+         /*
+          * The surviving connection must still be able to subscribe and receive, i.e. no connection which lost the
+          * client ID took its subscription queue with it on the way out.
+          */
+         CountDownLatch received = new CountDownLatch(1);
+         survivor.setCallback(new LatchedMqttCallback(received));
+         survivor.subscribe(TOPIC, AT_LEAST_ONCE);
+         MqttMessage message = new MqttMessage(RandomUtil.randomBytes(32));
+         message.setQos(AT_LEAST_ONCE);
+         publisher.publish(TOPIC, message);
+         assertTrue(received.await(DEFAULT_TIMEOUT_SEC, TimeUnit.SECONDS), "the surviving client received no message in round " + round);
+
+         survivor.disconnect();
+         for (MqttClient client : clients) {
+            client.close(true);
+         }
+      }
+
+      publisher.disconnect();
       publisher.close();
    }
 }
