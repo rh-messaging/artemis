@@ -2065,23 +2065,8 @@ public final class ActiveMQDefaultConfiguration {
    public static int getClusterTopologyScannerAttempts() {
       return DEFAULT_CLUSTER_TOPOLOGY_SCANNER_ATTEMPTS;
    }
-<<<<<<< HEAD
-=======
-
-   public static long getDefaultClusterScaleDownReaperPeriod() {
-      return DEFAULT_CLUSTER_SCALE_DOWN_REAPER_PERIOD;
-   }
-
-   public static int getDefaultClusterScaleDownReaperGraceTicks() {
-      return DEFAULT_CLUSTER_SCALE_DOWN_REAPER_GRACE_TICKS;
-   }
-
-   public static int getDefaultClusterScaleDownReaperMaxAttempts() {
-      return DEFAULT_CLUSTER_SCALE_DOWN_REAPER_MAX_ATTEMPTS;
-   }
 
    public static boolean isDefaultClusterTreatDisconnectAsPermanent() {
       return DEFAULT_CLUSTER_TREAT_DISCONNECT_AS_PERMANENT;
    }
->>>>>>> 847e84677d (ARTEMIS-6378 Add treat-disconnect-as-permanent)
 }
