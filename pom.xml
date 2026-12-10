@@ -1041,18 +1041,6 @@
             <artifactId>maven-help-plugin</artifactId>
          </plugin>
          <plugin>
-            <groupId>org.codehaus.mojo</groupId>
-            <artifactId>findbugs-maven-plugin</artifactId>
-            <version>3.0.5</version>
-            <configuration>
-               <excludeFilterFile>${user.dir}/etc/findbugs-exclude.xml</excludeFilterFile>
-               <findbugsXmlOutput>true</findbugsXmlOutput>
-               <xmlOutput>true</xmlOutput>
-               <effort>Max</effort>
-               <failOnError>false</failOnError>
-            </configuration>
-         </plugin>
-         <plugin>
             <groupId>org.apache.felix</groupId>
             <artifactId>maven-bundle-plugin</artifactId>
             <version>${maven.bundle.plugin.version}</version>
@@ -1106,20 +1094,6 @@
                <configLocation>${activemq.basedir}/etc/checkstyle.xml</configLocation>
                <suppressionsLocation>${activemq.basedir}/etc/checkstyle-suppressions.xml</suppressionsLocation>
                <failsOnError>false</failsOnError>
-            </configuration>
-         </plugin>
-         <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-javadoc-plugin</artifactId>
-            <configuration>
-               <minmemory>128m</minmemory>
-               <maxmemory>1024m</maxmemory>
-               <noindex>true</noindex>
-               <quiet>false</quiet>
-               <!-- XXX FIXME 'aggregate' is deprecated -->
-               <aggregate>true</aggregate>
-               <excludePackageNames>com.restfully.*:org.jboss.resteasy.examples.*:org.jboss.resteasy.tests.*
-               </excludePackageNames>
             </configuration>
          </plugin>
          <plugin>
