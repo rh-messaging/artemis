@@ -130,7 +130,7 @@
       <zookeeper.version>3.10.0</zookeeper.version>
       <woodstox.version>4.4.1</woodstox.version>
       <pem-keystore.version>3.0.0</pem-keystore.version>
-      <nimbus.jwt.version>10.11</nimbus.jwt.version>
+      <nimbus.jwt.version>10.11.1</nimbus.jwt.version>
 
       <!-- docs -->
       <asciidoctor.maven.plugin.version>3.2.0</asciidoctor.maven.plugin.version>
@@ -179,7 +179,7 @@
       <hive.client.mqtt.version>1.4.2</hive.client.mqtt.version>
       <postgresql.version>42.7.15</postgresql.version>
       <testcontainers.version>1.21.4</testcontainers.version>
-      <selenium.version>4.54.0</selenium.version>
+      <selenium.version>4.55.0</selenium.version>
       <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
       <apache.httpcore.version>4.4.16</apache.httpcore.version>
       <apache.httpclient.version>4.5.14</apache.httpclient.version>
